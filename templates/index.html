@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager Projekt</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; display: flex; justify-content: center; padding-top: 50px; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); width: 400px; }
+        h2 { text-align: center; color: #333; }
+        input, button { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #fff; border-bottom: 1px solid #ddd; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
+        li.done span { text-decoration: line-through; color: #888; }
+        .btn-group { display: flex; gap: 5px; }
+        .btn-sm { width: auto; padding: 5px 10px; font-size: 12px; }
+        .btn-delete { background-color: #dc3545; }
+        .btn-done { background-color: #007bff; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📋 Moje Zadania</h2>
+    <input type="text" id="title" placeholder="Tytuł zadania...">
+    <input type="text" id="desc" placeholder="Opis (opcjonalnie)...">
+    <button onclick="addTask()">Dodaj Zadanie</button>
+
+    <ul id="taskList"></ul>
+</div>
+
+<script>
+    const API_URL = '/api/tasks';
+
+    async function fetchTasks() {
+        const response = await fetch(API_URL);
+        const tasks = await response.json();
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        tasks.forEach(task => {
+            const li = document.createElement('li');
+            if (task.isDone) li.classList.add('done');
+            li.innerHTML = `
+                <span><strong>${task.title}</strong><br><small>${task.description || ''}</small></span>
+                <div class="btn-group">
+                    ${!task.isDone ? `<button class="btn-sm btn-done" onclick="completeTask('${task.id}')">✓</button>` : ''}
+                    <button class="btn-sm btn-delete" onclick="deleteTask('${task.id}')">✕</button>
+                </div>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    async function addTask() {
+        const title = document.getElementById('title').value;
+        const description = document.getElementById('desc').value;
+        if (!title) return alert('Podaj tytuł!');
+        
+        await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, description })
+        });
+        document.getElementById('title').value = '';
+        document.getElementById('desc').value = '';
+        fetchTasks();
+    }
+
+    async function completeTask(id) {
+        await fetch(`${API_URL}/${id}/complete`, { method: 'PATCH' });
+        fetchTasks();
+    }
+
+    async function deleteTask(id) {
+        await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        fetchTasks();
+    }
+
+    fetchTasks();
+</script>
+
+</body>
+</html>
