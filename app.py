@@ -3,12 +3,10 @@ import uuid
 
 app = Flask(__name__, template_folder='templates')
 
-# --- WARSTWA DANYCH (REPOSITORY) ---
+# --- BAZA DANYCH (List in-memory) ---
 database = []
 
 class TaskRepository:
-    """Odpowiada za bezpośrednie operacje na danych (symulacja bazy in-memory)."""
-    
     def save(self, task):
         database.append(task)
         return task
@@ -23,24 +21,29 @@ class TaskRepository:
         return None
 
     def update(self, task):
+        # W liscie obiekt aktualizuje sie przez referencje
         return task
 
     def delete(self, task_id):
         global database
         database = [t for t in database if t['id'] != task_id]
 
-# --- WARSTWA LOGIKI BIZNESOWEJ (SERVICE) ---
+    # Metoda potrzebna do testow jednostkowych (czyszczenie bazy)
+    def delete_all(self):
+        global database
+        database = []
+
+# --- SERWIS (Logika biznesowa) ---
 class TaskService:
-    """Zawiera logikę biznesową i walidację danych."""
-    
     def __init__(self):
         self.repository = TaskRepository()
 
     def add_task(self, title, description):
-        """Waliduje dane wejściowe i tworzy nowe zadanie z unikalnym ID."""
+        # Walidacja - tytul jest wymagany
         if not title:
             raise ValueError("Tytuł zadania jest wymagany!")
         
+        # Tworzenie obiektu (DTO/Encja)
         new_task = {
             'id': str(uuid.uuid4()),
             'title': title,
@@ -53,7 +56,6 @@ class TaskService:
         return self.repository.find_all()
     
     def complete_task(self, task_id):
-        """Zmienia status zadania na wykonane."""
         task = self.repository.find_by_id(task_id)
         if task:
             task['isDone'] = True
@@ -63,25 +65,24 @@ class TaskService:
     def remove_task(self, task_id):
         self.repository.delete(task_id)
 
-# Inicjalizacja serwisu
+# Singleton serwisu
 task_service = TaskService()
 
-# --- WARSTWA PREZENTACJI / API (CONTROLLER) ---
+# --- KONTROLERY (REST API) ---
 
 @app.route('/')
 def index():
-    """Serwuje widok strony głównej (Frontend)."""
     return render_template('index.html')
 
 @app.route('/api/tasks', methods=['GET'])
 def get_tasks():
-    """Endpoint zwracający listę wszystkich zadań."""
+    # Pobranie wszystkich zadan (F2)
     tasks = task_service.get_all_tasks()
     return jsonify(tasks), 200
 
 @app.route('/api/tasks', methods=['POST'])
 def create_task():
-    """Endpoint do tworzenia nowego zadania."""
+    # Dodawanie nowego zadania (F1)
     data = request.get_json()
     try:
         title = data.get('title')
@@ -93,7 +94,7 @@ def create_task():
 
 @app.route('/api/tasks/<task_id>/complete', methods=['PATCH'])
 def complete_task(task_id):
-    """Endpoint do oznaczania zadania jako wykonane."""
+    # Oznaczanie jako wykonane (F3)
     result = task_service.complete_task(task_id)
     if result:
         return jsonify(result), 200
@@ -101,7 +102,7 @@ def complete_task(task_id):
 
 @app.route('/api/tasks/<task_id>', methods=['DELETE'])
 def delete_task(task_id):
-    """Endpoint do usuwania zadania."""
+    # Usuwanie zadania (F4)
     task_service.remove_task(task_id)
     return jsonify({"message": "Deleted"}), 200
 
